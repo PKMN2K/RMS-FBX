@@ -234,6 +234,7 @@ import com.hiveworkshop.wc3.util.ModelUtils;
 import com.hiveworkshop.wc3.util.ModelUtils.Mesh;
 import com.matrixeater.imp.AnimationTransfer;
 import com.matrixeaterhayate.TextureManager;
+import com.matrixeater.fbx.FbxViewer;
 import com.owens.oobjloader.builder.Build;
 import com.owens.oobjloader.parser.Parse;
 
@@ -1683,7 +1684,7 @@ public class MainPanel extends JPanel
 
 							// Limit the allowed file formats
 							if (fileName.endsWith(".blp") || fileName.endsWith(".png") || fileName.endsWith(".mdx")
-									|| fileName.endsWith(".mdl") || fileName.endsWith(".obj")) {
+									|| fileName.endsWith(".mdl") || fileName.endsWith(".obj") || FbxViewer.accepts(file)) {
 								dtde.acceptDrag(DnDConstants.ACTION_COPY);
 							} else {
 								dtde.rejectDrag();
@@ -4049,6 +4050,10 @@ public class MainPanel extends JPanel
 		open.addActionListener(this);
 		fileMenu.add(open);
 
+		final JMenuItem fbxViewer = new JMenuItem("FBX Viewer...");
+		fbxViewer.addActionListener(event -> FbxViewer.open(null));
+		fileMenu.add(fbxViewer);
+
 		fileMenu.add(recentMenu);
 
 		fetch = new JMenu("Open Internal");
@@ -5517,10 +5522,21 @@ public class MainPanel extends JPanel
 			fc.setCurrentDirectory(new File(profile.getPath()));
 		}
 
-		final int returnValue = fc.showOpenDialog(this);
-
-		if (returnValue == JFileChooser.APPROVE_OPTION) {
-			openFile(fc.getSelectedFile());
+		// This chooser is shared with Save As and Import. FBX is view-only.
+		final FileFilter previous = fc.getFileFilter();
+		final FileFilter fbx = new FileNameExtensionFilter("FBX Model (*.fbx)", "fbx");
+		final FileFilter supported = new FileNameExtensionFilter("All supported files", "mdl", "mdx", "blp", "png", "obj", "fbx");
+		fc.addChoosableFileFilter(fbx);
+		fc.addChoosableFileFilter(supported);
+		fc.setFileFilter(supported);
+		try {
+			if (fc.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
+				openFile(fc.getSelectedFile());
+			}
+		} finally {
+			fc.setFileFilter(previous);
+			fc.removeChoosableFileFilter(supported);
+			fc.removeChoosableFileFilter(fbx);
 		}
 
 		fc.setSelectedFile(null);
@@ -6058,17 +6074,7 @@ public class MainPanel extends JPanel
 					@Override
 					public void actionPerformed(final ActionEvent e) {
 
-						final File currentFile = new File(item.filepath);
-						profile.setPath(currentFile.getParent());
-						// frontArea.clearGeosets();
-						// sideArea.clearGeosets();
-						// botArea.clearGeosets();
-						toolsMenu.getAccessibleContext().setAccessibleDescription(
-								"Allows the user to control which parts of the model are displayed for editing.");
-						toolsMenu.setEnabled(true);
-						SaveProfile.get().addRecent(currentFile.getPath());
-						updateRecent();
-						loadFile(currentFile);
+						openFile(new File(item.filepath));
 					}
 				});
 				recentMenu.add(item, recentMenu.getItemCount() - 2);
@@ -6225,6 +6231,10 @@ public class MainPanel extends JPanel
 	}
 
 	public void loadFile(final File f, final boolean temporary, final boolean selectNewTab, final ImageIcon icon) {
+		if (FbxViewer.accepts(f)) {
+			FbxViewer.open(f);
+			return;
+		}
 		if (f.getPath().toLowerCase().endsWith("blp")) {
 			loadBLPPathAsModel(f.getName(), f.getParentFile());
 			return;
@@ -6546,6 +6556,12 @@ public class MainPanel extends JPanel
 	}
 
 	public void openFile(final File f) {
+		if (FbxViewer.accepts(f)) {
+			SaveProfile.get().addRecent(f.getAbsolutePath());
+			updateRecent();
+			FbxViewer.open(f);
+			return;
+		}
 		final File currentFile = f;
 		profile.setPath(currentFile.getParent());
 		// frontArea.clearGeosets();

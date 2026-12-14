@@ -36,6 +36,7 @@ import com.hiveworkshop.wc3.units.DataTable;
 import com.hiveworkshop.wc3.units.ModelOptionPanel;
 import com.hiveworkshop.wc3.units.UnitOptionPanel;
 import com.hiveworkshop.wc3.user.SaveProfile;
+import com.matrixeater.fbx.FbxViewer;
 import com.owens.oobjloader.builder.Build;
 import com.owens.oobjloader.parser.Parse;
 
@@ -61,6 +62,14 @@ public class MainFrame extends JFrame {
 	}
 
 	public static void main(final String[] args) {
+		if (args.length > 0 && "--fbx".equals(args[0])) {
+			FbxViewer.main(java.util.Arrays.copyOfRange(args, 1, args.length));
+			return;
+		}
+		if (args.length > 0 && java.util.Arrays.stream(args).allMatch(path -> FbxViewer.accepts(new File(path)))) {
+			FbxViewer.main(args);
+			return;
+		}
 		final boolean hasArgs = args.length >= 1;
 		final List<String> startupModelPaths = new ArrayList<>();
 		if (hasArgs) {
@@ -142,7 +151,7 @@ public class MainFrame extends JFrame {
 				}
 				return;
 			}
-			else if (args[0].endsWith(".mdx") || args[0].endsWith(".mdl") || args[0].endsWith(".blp")
+			else if (FbxViewer.accepts(new File(args[0])) || args[0].endsWith(".mdx") || args[0].endsWith(".mdl") || args[0].endsWith(".blp")
 					|| args[0].endsWith(".dds") || args[0].endsWith(".obj")) {
 				for (final String arg : args) {
 					startupModelPaths.add(arg);

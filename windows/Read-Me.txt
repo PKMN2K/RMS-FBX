@@ -1,0 +1,27 @@
+RMS-FBX for Windows x64
+
+Extract the whole ZIP to a folder. Keep the runtime, samples and lib folders in place.
+
+Run FBX-Viewer.cmd for a read-only preview without Warcraft III.
+Pick Open animated example, then Play, to see Scout move.
+Use Open FBX or drop your own model on the window.
+
+Run Retera-Model-Studio.cmd for the full editor. Its normal first-run game
+data setup still applies. Choose File > Open or File > FBX Viewer.
+
+Drag to orbit, right-drag to pan, scroll to zoom and press F to fit.
+Use the checkboxes to hide meshes, or switch to Solid or Wireframe.
+Choose an animation, then press Play or drag the timeline. Bones overlays the rig.
+Click the speed control to switch between 1x, 2x and 0.5x.
+
+The preview supports polygon meshes in binary and ASCII FBX files.
+For external base-color maps, put PNG or JPEG files next to the model or
+in a textures folder under it. Missing maps fall back to material colors.
+The preview uses the first UV set and simplified lighting. It does not reproduce
+full shader graphs, edit FBX files or convert them to Warcraft formats.
+The scene limit is two million triangles including repeated instances.
+Playback speed depends on CPU and model complexity.
+
+RMS is based on Retera/ReterasModelStudio, distributed under the included
+MIT license. The FBX reader uses ufbx v0.25.0 under its MIT option.
+This package includes the Eclipse Temurin Java 17 runtime. See runtime/legal.

@@ -53,3 +53,41 @@ dist.dependsOn classes
 eclipse.project {
     name = appName + "-matrixeater"
 }
+
+// The FBX reader is independent of the Warcraft data sources and of LWJGL.
+sourceSets.test.java.srcDirs = ['test']
+def os = System.getProperty('os.name').toLowerCase(Locale.ROOT)
+def platform = os.contains('windows') ? 'win32' : os.contains('mac') ? 'darwin' : 'linux'
+def nativeDir = file("$buildDir/fbx-native")
+def bridge = new File(nativeDir, System.mapLibraryName('rmsfbx'))
+def headers = new File(System.getProperty('java.home'), 'include')
+
+tasks.register('compileFbx', Exec) {
+    inputs.files(fileTree('native') { include '**/*.c', '**/*.h' })
+    outputs.file(bridge)
+    workingDir nativeDir
+    doFirst { nativeDir.mkdirs() }
+    def sources = [file('native/fbx.c'), file('native/ufbx/ufbx.c')]
+    if (platform == 'win32') {
+        commandLine 'cl.exe', '/nologo', '/std:c11', '/O2', '/LD', '/MT',
+            "/I$headers", "/I$headers/win32", *sources, '/link', "/OUT:$bridge"
+    } else {
+        commandLine 'cc', '-std=c11', '-O2', '-fPIC', platform == 'darwin' ? '-dynamiclib' : '-shared',
+            "-I$headers", "-I$headers/$platform", *sources, '-lm', '-o', bridge
+    }
+}
+processResources {
+    dependsOn 'compileFbx'
+    from(bridge) { into 'fbx' }
+    from('native/ufbx/LICENSE') { into 'fbx' }
+}
+
+tasks.register('checkFbx', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.matrixeater.fbx.ViewerTest'
+    args rootProject.file('samples')
+    jvmArgs '-Djava.awt.headless=true'
+    if (project.hasProperty('checkJni')) jvmArgs '-Xcheck:jni'
+}
+check.dependsOn 'checkFbx'

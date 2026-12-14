@@ -1,0 +1,47 @@
+name: RMS-FBX Windows
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  viewer:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compile RMS and run the FBX checks
+        shell: cmd
+        run: |
+          set "JAVA_HOME=%JAVA_HOME_17_X64%"
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSROOT=%%i"
+          call "%VSROOT%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          call gradlew.bat --no-daemon :matrixeater:check :matrixeater:installDist
+      - name: Assemble portable application
+        shell: pwsh
+        run: |
+          $out = 'package/RMS-FBX'
+          New-Item $out -ItemType Directory -Force | Out-Null
+          Copy-Item matrixeater/build/install/drms/lib,samples $out -Recurse
+          Copy-Item windows/*,matrixeater/Retera.mpq $out
+          Copy-Item LICENSE "$out/LICENSE-RMS.txt"
+          Copy-Item matrixeater/native/ufbx/LICENSE "$out/LICENSE-ufbx.txt"
+          $env:GITHUB_SHA | Set-Content "$out/Revision.txt"
+          & "$env:JAVA_HOME_17_X64/bin/jlink.exe" --add-modules java.se,jdk.crypto.ec,jdk.charsets,jdk.unsupported,jdk.dynalink,jdk.zipfs --strip-debug --compress=2 --no-header-files --no-man-pages --output "$out/runtime"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Launch the packaged viewer and verify animation playback
+        working-directory: package/RMS-FBX
+        shell: pwsh
+        run: |
+          $cp = 'lib/*;../../matrixeater/build/classes/java/test'
+          & ./runtime/bin/java.exe '-Dawt.useSystemAAFontSettings=on' -cp $cp com.matrixeater.fbx.WindowTest samples/Scout.fbx Preview.png
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: RMS-FBX-Windows-x64
+          path: package/
+          if-no-files-found: error
